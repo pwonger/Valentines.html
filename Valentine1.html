@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Valentine?</title>
+  <style>
+    :root { --bg: #fff5f8; --card: #ffffff; --text: #1f2937; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+    body{
+      margin:0; height:100svh; overflow:hidden;
+      display:grid; place-items:center;
+      background: radial-gradient(circle at 20% 20%, #ffe1ea, var(--bg));
+      color: var(--text);
+      padding: 16px;
+    }
+    .card{
+      width:min(520px, 92vw);
+      background:var(--card);
+      border-radius:18px;
+      padding:28px 22px;
+      box-shadow:0 12px 40px rgba(0,0,0,.12);
+      text-align:center;
+      position:relative;
+      z-index:2;
+    }
+    h1{ margin:0 0 8px; font-size:28px; }
+    p{ margin:0 0 18px; opacity:.85; }
+    #playArea{
+      position:relative;
+      height:160px;
+      border-radius:16px;
+      display:grid;
+      place-items:center;
+      overflow:hidden;
+    }
+    button{
+      border:0;
+      border-radius:999px;
+      padding:12px 18px;
+      font-size:16px;
+      cursor:pointer;
+      user-select:none;
+      -webkit-user-select:none;
+      touch-action: manipulation;
+      box-shadow:0 10px 18px rgba(0,0,0,.12);
+      transition: transform .12s ease, filter .12s ease;
+    }
+    #yesBtn{
+      background:#22c55e;
+      color:#fff;
+      transform: scale(1);
+      z-index: 2;
+    }
+    #noBtn{
+      background:#ef4444;
+      color:#fff;
+      position:absolute;
+      left: 60%;
+      top: 70%;
+      transform: translate(-50%, -50%);
+      z-index: 3;
+      will-change: left, top, transform;
+    }
+    .msg{ margin-top:14px; font-weight:600; min-height:22px; }
+    .heart{
+      position:absolute;
+      font-size:22px;
+      animation: floatUp 1.6s ease-out forwards;
+      pointer-events:none;
+      z-index:1;
+      filter: drop-shadow(0 6px 10px rgba(0,0,0,.15));
+    }
+    @keyframes floatUp{
+      0%{ transform: translateY(0) scale(1); opacity:1; }
+      100%{ transform: translateY(-140px) scale(1.4); opacity:0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Saniya, will you be my Valentine? 💘</h1>
+    <p>Tap a button 😌</p>
+
+    <div id="playArea">
+      <button id="yesBtn">YES</button>
+      <button id="noBtn">NO</button>
+    </div>
+
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <script>
+    const yesBtn = document.getElementById("yesBtn");
+    const noBtn  = document.getElementById("noBtn");
+    const msg    = document.getElementById("msg");
+    const play   = document.getElementById("playArea");
+
+    let noAttempts = 0;
+    let yesScale = 1;
+
+    function clamp(n, min, max){ return Math.max(min, Math.min(max, n)); }
+
+    function setNoPosition(x, y){
+      // x/y are within play area in px
+      noBtn.style.left = `${x}px`;
+      noBtn.style.top  = `${y}px`;
+      noBtn.style.transform = "translate(0,0)";
+    }
+
+    function randomMoveNo(){
+      noAttempts++;
+
+      yesScale = Math.min(3.2, yesScale + 0.18);
+      yesBtn.style.transform = `scale(${yesScale})`;
+
+      const area = play.getBoundingClientRect();
+      const btn  = noBtn.getBoundingClientRect();
+
+      const pad = 10;
+      const minX = pad;
+      const maxX = area.width  - btn.width  - pad;
+      const minY = pad;
+      const maxY = area.height - btn.height - pad;
+
+      const x = Math.random() * (maxX - minX) + minX;
+      const y = Math.random() * (maxY - minY) + minY;
+
+      setNoPosition(clamp(x, minX, maxX), clamp(y, minY, maxY));
+
+      const lines = ["Nice try 😏","Too slow 😌","Nope 😄","Try again 😭","It’s getting harder, huh?"];
+      msg.textContent = lines[noAttempts % lines.length];
+    }
+
+    // If the pointer/finger comes close to NO, move it.
+    function maybeDodge(e){
+      const area = play.getBoundingClientRect();
+      const btn  = noBtn.getBoundingClientRect();
+
+      const px = (e.clientX ?? (e.touches && e.touches[0].clientX));
+      const py = (e.clientY ?? (e.touches && e.touches[0].clientY));
+      if (px == null || py == null) return;
+
+      // Distance from pointer to center of NO button
+      const cx = btn.left + btn.width / 2;
+      const cy = btn.top  + btn.height / 2;
+      const dx = px - cx;
+      const dy = py - cy;
+      const dist = Math.hypot(dx, dy);
+
+      // "Danger radius" — adjust if you want it more/less annoying
+      const danger = Math.max(60, btn.width * 0.9);
+
+      // Only dodge when pointer is near AND inside play area
+      const inside = px >= area.left && px <= area.right && py >= area.top && py <= area.bottom;
+
+      if (inside && dist < danger) {
+        // Stop iOS from turning this into a click
+        if (e.cancelable) e.preventDefault();
+        randomMoveNo();
+      }
+    }
+
+    // Pointer events (best cross-device)
+    play.addEventListener("pointermove", maybeDodge, { passive: false });
+    play.addEventListener("pointerdown", maybeDodge, { passive: false });
+
+    // Extra safety: if they tap the NO button itself
+    noBtn.addEventListener("pointerdown", (e) => {
+      if (e.cancelable) e.preventDefault();
+      randomMoveNo();
+    }, { passive: false });
+
+    function spawnHearts(){
+      const area = document.body.getBoundingClientRect();
+      for (let i = 0; i < 18; i++){
+        const h = document.createElement("div");
+        h.className = "heart";
+        h.textContent = Math.random() < 0.5 ? "💖" : "💘";
+        h.style.left = `${Math.random() * area.width}px`;
+        h.style.top  = `${(area.height * 0.65) + Math.random() * 80}px`;
+        h.style.animationDelay = `${Math.random() * 0.35}s`;
+        document.body.appendChild(h);
+        h.addEventListener("animationend", () => h.remove());
+      }
+    }
+
+    yesBtn.addEventListener("click", () => {
+      msg.textContent = "Hehe my love! I knew you would say yes 💞";
+      noBtn.style.display = "none";
+      yesBtn.style.filter = "brightness(1.05)";
+      spawnHearts();
+    });
+
+    // Initial placement in pixels (more reliable on iOS)
+    requestAnimationFrame(() => {
+      const area = play.getBoundingClientRect();
+      // start position:
+      setNoPosition(area.width * 0.62, area.height * 0.70);
+      // ensure YES is center
+      yesBtn.style.transform = "scale(1)";
+    });
+  </script>
+</body>
+</html>
